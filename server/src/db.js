@@ -109,6 +109,10 @@ function createSqliteStore(dbPath) {
       db.close();
     },
 
+    async ping() {
+      db.prepare('SELECT 1').get();
+    },
+
     async listTasks(date = toLocalDateISO(), userId = 'default') {
       const rows = db
         .prepare('SELECT * FROM tasks WHERE user_id = ? AND task_date = ? ORDER BY completed ASC, id ASC')
@@ -220,6 +224,10 @@ async function createPostgresStore(databaseUrl) {
 
     async close() {
       await pool.end();
+    },
+
+    async ping() {
+      await pool.query('SELECT 1');
     },
 
     async listTasks(date = toLocalDateISO(), userId = 'default') {

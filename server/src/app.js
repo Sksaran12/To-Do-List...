@@ -186,7 +186,17 @@ export async function createApp({
   });
   app.use('/api', rateLimiter({ max: 600, windowMs: 60_000 }));
 
-  app.get('/api/health', (_req, res) => res.json({ status: 'ok', backend: store.backend }));
+  // Deep health check: verifies the database too, so uptime monitors hitting
+  // /api/health also wake a suspended Neon compute and catch a real outage.
+  app.get('/api/health', async (_req, res) => {
+    try {
+      await store.ping();
+      res.json({ status: 'ok', backend: store.backend, db: 'up' });
+    } catch (error) {
+      if (!quiet) console.error('Health check failed:', error?.message || error);
+      res.status(503).json({ status: 'degraded', backend: store.backend, db: 'down' });
+    }
+  });
   app.use('/api/tasks', createTasksRouter(store));
   app.use('/api/history', createHistoryRouter(store));
   app.use('/api/admin', createAdminRouter({ store }));
@@ -213,8 +223,13 @@ export async function createApp({
       },
     }));
     app.use((req, res, next) => {
-      if (req.method === 'GET' && !req.path.startsWith('/api')) {
+      // HEAD must behave like GET for monitors and caches (no body, same status/headers).
+      if ((req.method === 'GET' || req.method === 'HEAD') && !req.path.startsWith('/api')) {
         res.set('Cache-Control', 'no-cache');
+        if (req.method === 'HEAD') {
+          res.set('Content-Type', 'text/html; charset=UTF-8');
+          return res.status(200).end();
+        }
         return res.sendFile(path.join(CLIENT_DIST, 'index.html'));
       }
       return next();

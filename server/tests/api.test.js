@@ -64,6 +64,13 @@ describe('Daily Todo API', () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.status, 'ok');
     assert.equal(res.body.backend, 'sqlite');
+    assert.equal(res.body.db, 'up');
+  });
+
+  it('answers HEAD health checks without a body', async () => {
+    const res = await fetch(`${baseUrl}/api/health`, { method: 'HEAD' });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'application/json; charset=utf-8');
   });
 
   it('supports full task CRUD and daily stats', async () => {
