@@ -1,0 +1,17 @@
+{
+  "name": "Daily Todo",
+  "short_name": "Daily Todo",
+  "description": "A simple daily to-do list for mobile and desktop",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f0fdfa",
+  "theme_color": "#0d9488",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

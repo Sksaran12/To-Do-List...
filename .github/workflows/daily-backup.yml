@@ -1,0 +1,28 @@
+name: Daily Todo Backup
+
+on:
+  schedule:
+    - cron: '0 3 * * *' # 03:00 UTC every day
+  workflow_dispatch: # lets you run a backup manually from GitHub Actions
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download online SQLite snapshot and compress
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+        run: |
+          curl -fsSL -X POST \
+            -H "Authorization: Bearer $BACKUP_TOKEN" \
+            "$APP_URL/api/admin/backup" -o todo-backup.db
+          gzip -9 todo-backup.db
+          ls -lh todo-backup.db.gz
+
+      - name: Store backup as an artifact (retained 90 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-todo-backup-${{ github.run_id }}
+          path: todo-backup.db.gz
+          retention-days: 90
