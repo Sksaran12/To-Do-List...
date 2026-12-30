@@ -1,6 +1,9 @@
 /**
  * Thin fetch wrapper for the Express API.
- * Vite proxies /api to http://127.0.0.1:3001 during development.
+ * - Same-origin (single Render service): Vite proxies /api in dev, Express serves all in prod.
+ * - Split deploy (Vercel frontend + Render backend): set VITE_API_URL to the Render URL.
+ *   A stable anonymous user id is stored in localStorage and sent as X-User-Id so
+ *   mobile browsers never lose their task list to third-party cookie blocking.
  */
 export class ApiError extends Error {
   constructor(message, status) {
@@ -10,15 +13,38 @@ export class ApiError extends Error {
   }
 }
 
+export const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+const USER_KEY = 'daily-todo-user-id';
+
+function getUserId() {
+  try {
+    let id = localStorage.getItem(USER_KEY);
+    if (!id) {
+      id =
+        typeof crypto?.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      localStorage.setItem(USER_KEY, id);
+    }
+    return id;
+  } catch {
+    return null;
+  }
+}
+
 async function request(path, options = {}) {
-  const response = await fetch(`/api${path}`, {
-    credentials: 'same-origin',
+  const crossOrigin = Boolean(API_BASE);
+  const userId = crossOrigin ? getUserId() : null;
+  const response = await fetch(`${API_BASE}/api${path}`, {
+    credentials: crossOrigin ? 'include' : 'same-origin',
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...(userId ? { 'X-User-Id': userId } : {}),
       ...(options.headers ?? {}),
     },
-    signal: AbortSignal.timeout(4000),
+    // Render/Neon free tiers sleep when idle; first request can take 30–60s to wake.
+    signal: AbortSignal.timeout(45_000),
   });
 
   if (!response.ok) {

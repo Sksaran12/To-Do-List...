@@ -16,13 +16,13 @@ jobs:
         run: |
           curl -fsSL -X POST \
             -H "Authorization: Bearer $BACKUP_TOKEN" \
-            "$APP_URL/api/admin/backup" -o todo-backup.db
-          gzip -9 todo-backup.db
-          ls -lh todo-backup.db.gz
+            "$APP_URL/api/admin/backup" -o todo-backup.bin
+          gzip -9 todo-backup.bin
+          ls -lh todo-backup.bin.gz
 
       - name: Store backup as an artifact (retained 90 days)
         uses: actions/upload-artifact@v4
         with:
           name: daily-todo-backup-${{ github.run_id }}
-          path: todo-backup.db.gz
+          path: todo-backup.bin.gz
           retention-days: 90

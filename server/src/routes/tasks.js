@@ -34,18 +34,18 @@ export function createTasksRouter(store) {
   const router = Router();
 
   // GET /api/tasks?date=YYYY-MM-DD -> today's tasks + daily stats (defaults to today)
-  router.get('/', (req, res) => {
-    res.json(store.listTasks(resolveDate(req.query.date), req.userId));
+  router.get('/', async (req, res) => {
+    res.json(await store.listTasks(resolveDate(req.query.date), req.userId));
   });
 
   // POST /api/tasks -> create a task
-  router.post('/', (req, res) => {
+  router.post('/', async (req, res) => {
     const { title, priority = 'medium', date } = req.body ?? {};
     const cleanTitle = validateTitle(title);
     if (!VALID_PRIORITIES.has(priority)) {
       throw badRequest('priority must be high, medium, or low');
     }
-    const task = store.createTask({
+    const task = await store.createTask({
       title: cleanTitle,
       priority,
       date: resolveDate(date),
@@ -55,7 +55,7 @@ export function createTasksRouter(store) {
   });
 
   // PUT /api/tasks/:id -> update title, completion, or priority
-  router.put('/:id', (req, res) => {
+  router.put('/:id', async (req, res) => {
     const id = parseId(req.params.id);
     const { title, completed, priority } = req.body ?? {};
     const changes = {};
@@ -75,22 +75,24 @@ export function createTasksRouter(store) {
       throw badRequest('provide at least one field to update');
     }
 
-    const task = store.updateTask(id, changes, req.userId);
+    const task = await store.updateTask(id, changes, req.userId);
     if (!task) return res.status(404).json({ error: 'task not found' });
     return res.json(task);
   });
 
   // DELETE /api/tasks/:id -> delete one task
-  router.delete('/:id', (req, res) => {
+  router.delete('/:id', async (req, res) => {
     const id = parseId(req.params.id);
-    if (!store.deleteTask(id, req.userId)) return res.status(404).json({ error: 'task not found' });
+    if (!(await store.deleteTask(id, req.userId))) {
+      return res.status(404).json({ error: 'task not found' });
+    }
     return res.status(204).end();
   });
 
   // DELETE /api/tasks?date=YYYY-MM-DD -> daily reset (clears that day's tasks)
-  router.delete('/', (req, res) => {
+  router.delete('/', async (req, res) => {
     const date = resolveDate(req.query.date);
-    res.json({ date, deletedCount: store.clearTasks(date, req.userId) });
+    res.json({ date, deletedCount: await store.clearTasks(date, req.userId) });
   });
 
   return router;

@@ -1,12 +1,11 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
-import { createBackup } from '../backup.js';
 
 /** Token-protected backup download used by scheduled off-site backups. */
-export function createAdminRouter({ dbPath, backupDir }) {
+export function createAdminRouter({ store }) {
   const router = Router();
 
-  router.post('/backup', (req, res) => {
+  router.post('/backup', async (req, res, next) => {
     const token = process.env.BACKUP_TOKEN;
     if (!token) {
       return res.status(503).json({ error: 'Backups are not configured' });
@@ -18,8 +17,16 @@ export function createAdminRouter({ dbPath, backupDir }) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
-    const backup = createBackup({ dbPath, backupDir });
-    return res.download(backup.filePath, backup.fileName);
+    try {
+      const backup = await store.exportBackup();
+      if (backup.format === 'sqlite') {
+        return res.download(backup.filePath, backup.fileName);
+      }
+      res.set('Content-Disposition', `attachment; filename="${backup.fileName}"`);
+      return res.type('application/json').send(backup.body);
+    } catch (err) {
+      return next(err);
+    }
   });
 
   return router;

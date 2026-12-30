@@ -36,7 +36,7 @@ async function api(path, options = {}) {
 }
 
 before(async () => {
-  ({ app, store } = createApp({ dbPath: ':memory:', backupDir, quiet: true }));
+  ({ app, store } = await createApp({ dbPath: ':memory:', backupDir, quiet: true }));
   await new Promise((resolve) => {
     server = app.listen(0, '127.0.0.1', resolve);
   });
@@ -45,24 +45,25 @@ before(async () => {
 
 after(async () => {
   await new Promise((resolve) => server.close(resolve));
-  store.close();
+  await store.close();
   fs.rmSync(backupDir, { recursive: true, force: true });
 });
 
 const TEST_USER = '99999999-9999-4999-8999-999999999999';
 
-beforeEach(() => {
+beforeEach(async () => {
   // Keep each test independent by clearing today and yesterday for the test user.
   cookie = `tid=${TEST_USER}`;
-  store.clearTasks(toLocalDateISO(), TEST_USER);
-  store.clearTasks(shiftDateISO(toLocalDateISO(), -1), TEST_USER);
+  await store.clearTasks(toLocalDateISO(), TEST_USER);
+  await store.clearTasks(shiftDateISO(toLocalDateISO(), -1), TEST_USER);
 });
 
 describe('Daily Todo API', () => {
   it('responds to health checks', async () => {
     const res = await api('/api/health');
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { status: 'ok' });
+    assert.equal(res.body.status, 'ok');
+    assert.equal(res.body.backend, 'sqlite');
   });
 
   it('supports full task CRUD and daily stats', async () => {
@@ -207,5 +208,18 @@ describe('Daily Todo API', () => {
     } finally {
       delete process.env.BACKUP_TOKEN;
     }
+  });
+
+  it('isolates cross-origin Vercel clients by X-User-Id header', async () => {
+    const userA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const userB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const created = await api('/api/tasks', {
+      method: 'POST',
+      headers: { 'X-User-Id': userA },
+      body: { title: 'Vercel mobile user' },
+    });
+    assert.equal(created.status, 201);
+    assert.equal((await api('/api/tasks', { headers: { 'X-User-Id': userA } })).body.tasks.length, 1);
+    assert.equal((await api('/api/tasks', { headers: { 'X-User-Id': userB } })).body.tasks.length, 0);
   });
 });

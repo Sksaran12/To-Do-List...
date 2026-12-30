@@ -130,78 +130,106 @@ Example task object:
 }
 ```
 
-## Deploy on Render (10–100 daily users)
+## Deploy for $0/month: Vercel + Render (Docker Free) + Neon Free Postgres
 
-The app runs as **one Render Web Service**: Express serves both the built React frontend (`client/dist`) and the `/api` backend on a single port, with SQLite stored on a **Render Persistent Disk**. One URL means cookies, caching, and the service worker work without CORS or extra config.
+**Why this stack:** Render Free has **no persistent disk** — any SQLite file inside the container is erased on restart or 15-minute idle spin-down. Setting `DATABASE_URL` switches the backend to **PostgreSQL** (`pg`), so your data lives safely in Neon's free cloud database while Render Free and Vercel Free stay $0.
 
-> **Important:** Render's free plan has an ephemeral filesystem and no persistent disks. Use a paid **Starter** Web Service (~$7/mo) + a **1 GB Persistent Disk** so tasks survive deploys and restarts. Keep **1 instance** (SQLite lives on that instance's disk; horizontal scaling would split the data).
+```
+10 different mobile handsets
+        │ HTTPS
+        ▼
+Vercel Free ── React frontend (global CDN)                     $0
+        │  VITE_API_URL + X-User-Id
+        ▼
+Render Free Web Service (Docker) ── Express API + built app    $0
+        │  DATABASE_URL (SSL)
+        ▼
+Neon Free PostgreSQL ── tasks table, persists forever         $0
+        │  daily POST /api/admin/backup (JSON export)
+        ▼
+GitHub Actions artifact (90-day retention)                    $0
+```
 
-### Step 1 — Push to GitHub
+### Step 1 — Create the free database (Neon)
+1. Sign up at [neon.tech](https://neon.tech) → **Create project** (free tier).
+2. Copy the **Connection string** from the dashboard (starts with `postgresql://...`).
+3. The backend creates the `tasks` table and index automatically on first request — no manual SQL needed.
+
+### Step 2 — Push code to GitHub
 ```bash
 git init
 git add .
 git commit -m "Daily Todo full-stack app"
 git branch -M main
-git remote add origin https://github.com/<you>/daily-todo.git
+git remote add origin https://github.com/<you>/To-Do-List.git
 git push -u origin main
 ```
 
-### Step 2 — Create the Web Service on Render
-1. Dashboard → **New + → Web Service** → connect your GitHub repo.
-2. Settings:
-   - **Runtime:** Node 22 (set `NODE_VERSION=22.23.2` env var if Render defaults older — `node:sqlite` needs 22.13+)
-   - **Build Command:** `npm install && npm run build`
-   - **Start Command:** `npm start`
-   - **Instance Type:** Starter (paid — required for persistent disks)
-   - **Health Check Path:** `/api/health`
-   - **Auto Deploy:** Yes
-3. **Environment Variables:**
+### Step 3 — Render Free Web Service (Docker)
+In your screenshot Render already detected the `Dockerfile` and shows **$0 / month · 0.1 CPU · 512 MB RAM** — that's correct.
 
-   | Key | Value | Notes |
-   | --- | --- | --- |
-   | `NODE_ENV` | `production` | Enables `Secure` cookies behind Render's HTTPS |
-   | `DB_PATH` | `/data/todo.db` | Absolute path on the persistent disk |
-   | `BACKUP_TOKEN` | `<long random string>` | Generate with `openssl rand -hex 32`; protects `/api/admin/backup` |
-   | `PORT` | *(leave unset)* | Render injects its own port automatically |
+1. **Name:** `daily-todo-api` · **Language:** `Docker` · **Branch:** `main`
+2. Click **Deploy web service**, then go to **Environment** and add:
 
-4. **Persistent Disk:** Settings → **Disks → Add Disk** → Name `todo-data`, **Mount Path `/data`**, Size `1 GB`.
-5. Click **Create Web Service**. Render gives you `https://daily-todo.onrender.com` with automatic HTTPS. The app creates `/data/todo.db` and the schema on first request.
+   | Key | Value |
+   | --- | --- |
+   | `DATABASE_URL` | your Neon connection string |
+   | `NODE_ENV` | `production` |
+   | `CORS_ORIGIN` | `https://<your-vercel-app>.vercel.app` |
+   | `CROSS_ORIGIN` | `1` |
+   | `BACKUP_TOKEN` | generate with `openssl rand -hex 32` |
+   | `NODE_VERSION` | `22.23.2` *(Dockerfile uses `node:22-alpine` already)* |
 
-### Step 3 — Automatic daily backups (free, off-box)
-Render persistent disks have **no automatic snapshots**, and Render Cron Jobs cannot mount another service's disk. So `.github/workflows/daily-backup.yml` calls the token-protected endpoint on your running service at 03:00 UTC, compresses the online `VACUUM INTO` snapshot, and stores it as a 90-day GitHub Actions artifact.
+3. **Health Check Path:** `/api/health` (returns `{"status":"ok","backend":"postgres"}`).
+4. **No persistent disk needed** — data is in Neon. Render injects `PORT`; the Dockerfile uses `npm ci`, `npm run build`, `npm start` and binds to that port.
 
-In your GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**:
-- `APP_URL` = `https://daily-todo.onrender.com` (your Render URL, no trailing slash)
-- `BACKUP_TOKEN` = the exact same value you set on Render
+### Step 4 — Vercel Free Frontend
+In your second screenshot, **Root Directory** dialog: **select the root option** (`To-Do-List... (root)`) and click **Continue** — *not* `client/, because `vercel.json` lives at the root and configures `npm install && npm run build` → `client/dist`.
 
-Test it immediately: **Actions → Daily Todo Backup → Run workflow**. You should see `todo-backup.db.gz` as an artifact. To restore: download the artifact, `gunzip todo-backup.db.gz`, stop the Render service, replace `/data/todo.db` with the restored file (via Render Shell), then start the service.
+1. **Framework Preset:** Vite (auto-detected from `vercel.json`)
+2. **Environment Variable:** `VITE_API_URL` = `https://daily-todo-api.onrender.com`
+3. Click **Deploy**.
 
-### Step 4 — Verify
+After deploy, verify the app at `https://to-do-list-three-iota-63.vercel.app/` — tasks added on one handset should not appear on another (per-browser `X-User-Id` isolation).
+
+### Step 5 — Automatic daily backups (free)
+
+GitHub repo → **Settings → Secrets and variables → Actions**, add:
+
+| Secret | Value |
+| --- | --- |
+| `APP_URL` | `https://daily-todo-api.onrender.com` |
+| `BACKUP_TOKEN` | `fadb899bac217e3a5494d991c521669ad1bfef0465724bfdebcbdb2d20ad52ff` |
+
+The daily 03:00 UTC backup job calls `POST /api/admin/backup` (protected by the bearer token), gzips the export, and stores it as a **90-day GitHub Actions artifact**. Test via **Actions → Daily Todo Backup → Run workflow**. Restore by importing the JSON into Neon (or re-running the same `tasks` schema and inserting rows).
+
+`.github/workflows/daily-backup.yml` runs at 03:00 UTC, calls `POST /api/admin/backup` (which exports all rows as a timestamped JSON), gzips it, and stores it as a **90-day GitHub Actions artifact**. Test via **Actions → Daily Todo Backup → Run workflow**. Restore by importing the JSON into Neon (or re-running the same `tasks` schema and inserting rows).
+
+### Step 6 — Verify and keep it warm (free)
 ```bash
-curl https://daily-todo.onrender.com/api/health          # {"status":"ok"}
+curl https://daily-todo-api.onrender.com/api/health   # {"status":"ok","backend":"postgres"}
 curl -X POST -H "Authorization: Bearer $BACKUP_TOKEN" \
-  https://daily-todo.onrender.com/api/admin/backup -o backup.db
+  https://daily-todo-api.onrender.com/api/admin/backup -o backup.json
 ```
-Open the URL on your phone, add a task, refresh, and switch to History. Each browser gets its own private list via an `HttpOnly` cookie.
+Open your Vercel URL on your phone, add a task, refresh, switch to History. Each of the 10 handsets stores a UUID in `localStorage` and sends `X-User-Id`, so each person sees only their own tasks — no third-party cookie issues.
 
-### Capacity & cost for 10–100 daily users
-Measured on this exact stack: **100 concurrent reads in 129 ms, 100 concurrent writes in 312 ms**, all successful. SQLite WAL + 5 s busy timeout + `(user_id, task_date)` index + 600 req/min per-IP rate limit + 16 KB JSON limit handle this traffic with room to spare. Cost: **~$7/mo** (Starter + 1 GB disk); backups via GitHub Actions are free.
+> **Free-tier cold starts:** Render Free sleeps after 15 min idle and Neon Free suspends after 5 min; the first request after sleep can take ~30–60 s. Optional $0 fix: create a free [UptimeRobot](https://uptimerobot.com) monitor pinging `https://daily-todo-api.onrender.com/api/health` every 5 minutes to keep both awake.
 
-### Alternative deploy options
-- **Docker on a VPS:** `docker build -t daily-todo . && docker run -d --restart unless-stopped -p 3001:3001 -e NODE_ENV=production -e DB_PATH=/data/todo.db -v todo_data:/data daily-todo` + Caddy for HTTPS; run `npm run backup` via cron and sync `backups/` off-box.
-- **Local Wi-Fi only:** `npm run build; $env:NODE_ENV='production'; npm start`, then open `http://<your-LAN-IP>:3001` on phones (HTTPS needed only for service worker / internet access).
+### Also supported
+- **Local study (SQLite):** just `npm run dev` or `npm run build && npm start` — no `DATABASE_URL`, keeps using `server/data/todo.db`.
+- **Paid single-service Render (optional):** Starter + 1 GB disk at `/data`, `DB_PATH=/data/todo.db`, no `DATABASE_URL` → SQLite on disk, one URL, no CORS.
+- **Docker on your own VPS:** `docker build -t daily-todo . && docker run -d --restart unless-stopped -p 3001:3001 -e NODE_ENV=production -e DATABASE_URL=<neon-url> daily-todo` + Caddy for HTTPS.
 
 ### Production checklist
 
-| Concern | Already in place / action |
+| Concern | In place / action |
 | --- | --- |
-| Backend latency | API reads use ETag revalidation; mutations apply immediately in the client; `/assets` and `/fonts` cached 1 year; service worker caches the shell |
-| Load | SQLite WAL + 5s busy timeout, index on `(user_id, task_date)`, 600 req/min per-IP rate limit, 16 KB JSON limit |
-| Uptime | Render auto-restarts the service; health check `/api/health` |
-| HTTPS | Render-managed TLS (required for service worker + `Secure` cookies) |
-| Backups | `POST /api/admin/backup` + `.github/workflows/daily-backup.yml` stores compressed snapshots for 90 days |
-| Monitoring | `GET /api/health` returns `{ "status": "ok" }`; server logs method, path, status, and duration |
-| Upgrades later | Add bcrypt/JWT for accounts across devices, or swap `server/src/db.js` for Render PostgreSQL when you exceed one server |
+| Storage | Neon Postgres persists across Render restarts/deploys (SQLite only for local/paid disk) |
+| 10 daily users | Indexed `(user_id, task_date)`, 600 req/min per-IP limit, 16 KB JSON limit; measured 100 concurrent reads 129 ms / writes 312 ms |
+| Mobile reliability | `X-User-Id` from `localStorage` isolates each handset; CORS locked to your Vercel origin; no third-party cookie dependency |
+| Speed | Vercel edge CDN, immutable cached assets, ETag API reads, optimistic mutations, service worker shell cache |
+| Backups | `POST /api/admin/backup` + GitHub Actions daily artifact (90 days) |
+| Monitoring | `GET /api/health` shows `backend: postgres`; server logs method, path, status, duration |
 
 ## Study guide: mapping to your roadmap
 

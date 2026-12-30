@@ -1,7 +1,7 @@
 import { createApp } from './app.js';
 
 const PORT = Number(process.env.PORT) || 3001;
-const { app, store } = createApp();
+const { app, store } = await createApp();
 
 const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Daily Todo API running at http://localhost:${PORT}`);

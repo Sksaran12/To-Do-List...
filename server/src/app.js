@@ -45,18 +45,32 @@ function rateLimiter({ max = 180, windowMs = 60_000 } = {}) {
 }
 
 /** Build the Express app. Passing dbPath makes isolated tests easy. */
-export function createApp({
+export async function createApp({
   dbPath = process.env.DB_PATH || DEFAULT_DB_PATH,
   backupDir = process.env.BACKUP_DIR || path.join(path.dirname(dbPath), 'backups'),
   quiet = false,
 } = {}) {
-  const store = openDatabase(dbPath);
+  const store = await openDatabase(dbPath);
   const app = express();
 
   // Respect X-Forwarded-Proto behind Caddy / Nginx / Render / Railway.
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use(cors());
+
+  // Split deploy: allow only your Vercel origin(s) and credentialed requests.
+  const allowedOrigins = process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',').map((origin) => origin.trim())
+    : null;
+  app.use(
+    allowedOrigins
+      ? cors({
+          origin: allowedOrigins,
+          credentials: true,
+          allowedHeaders: ['Content-Type', 'X-User-Id'],
+          methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+        })
+      : cors(),
+  );
 
   app.use((_req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
@@ -77,16 +91,22 @@ export function createApp({
     });
   }
 
-  // Anonymous per-browser identity via an HttpOnly cookie: each of 100 daily users
-  // gets a private task list with no signup friction. Upgrade to JWT later for real accounts.
+  // Anonymous per-browser identity: X-User-Id (from Vercel's localStorage) takes
+  // priority, otherwise an HttpOnly cookie (same-origin Render deployment).
+  // Each user gets a private task list with no signup friction; upgrade to JWT later.
+  const crossOrigin = process.env.CROSS_ORIGIN === '1';
   app.use('/api', (req, res, next) => {
-    let userId = readCookie(req.headers.cookie, 'tid');
+    const headerUser = req.get('X-User-Id');
+    let userId =
+      headerUser && /^[0-9a-f-]{36}$/i.test(headerUser)
+        ? headerUser
+        : readCookie(req.headers.cookie, 'tid');
     if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) {
       userId = crypto.randomUUID();
       res.cookie('tid', userId, {
         httpOnly: true,
-        sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production' && req.secure,
+        sameSite: crossOrigin ? 'none' : 'lax',
+        secure: crossOrigin || (process.env.NODE_ENV === 'production' && req.secure),
         maxAge: 365 * 24 * 60 * 60 * 1000,
         path: '/',
       });
@@ -103,10 +123,10 @@ export function createApp({
   });
   app.use('/api', rateLimiter({ max: 600, windowMs: 60_000 }));
 
-  app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+  app.get('/api/health', (_req, res) => res.json({ status: 'ok', backend: store.backend }));
   app.use('/api/tasks', createTasksRouter(store));
   app.use('/api/history', createHistoryRouter(store));
-  app.use('/api/admin', createAdminRouter({ dbPath, backupDir }));
+  app.use('/api/admin', createAdminRouter({ store }));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found' }));
 
   // When the React app has been built, Express serves it too (single-port deploy).
