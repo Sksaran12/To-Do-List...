@@ -11,7 +11,7 @@ export function TaskItem({ task, onToggle, onDelete, busy }) {
         onChange={() => onToggle(task)}
         disabled={busy}
         color="var(--color-foreground)"
-        fillColor="var(--color-primary)"
+        fillColor="var(--color-primary-strong)"
         checkColor="var(--color-on-primary)"
         boxSize={26}
         boxRadius={9}

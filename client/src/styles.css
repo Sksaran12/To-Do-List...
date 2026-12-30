@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Daily Todo — "Aurora Glass" design system
+   Daily Todo — "Indigo Focus" design system
    Tokens first, then layout, then component surfaces.
    ========================================================================== */
 
@@ -12,88 +12,119 @@
 }
 
 :root {
-  --color-primary: #0d9488;
-  --color-primary-strong: #0f766e;
+  /* ── Indigo Focus design tokens (light) ─────────────────────────────── */
+  --color-primary: #6366f1; /* indigo 500 */
+  --color-primary-strong: #4f46e5; /* indigo 600 — fills, checkboxes */
+  --color-primary-soft: #eef0ff;
   --color-on-primary: #ffffff;
-  --color-accent: #ea580c;
-  --color-violet: #7c3aed;
-  --color-background: #f2fbfa;
-  --color-foreground: #0f2f2c;
+  --color-accent: #f59e0b; /* amber 500 — progress / today highlight */
+  --color-accent-strong: #d97706;
+  --color-violet: #8b5cf6;
+  --color-success: #059669;
+  --color-background: #f5f5fd;
+  --color-foreground: #1e1b4b; /* indigo 950 ink */
   --color-card: #ffffff;
-  --color-muted: #dff3f0;
-  --color-muted-foreground: #4b6367;
-  --color-border: rgba(15, 118, 110, 0.14);
+  --color-muted: #eceefb;
+  --color-muted-foreground: #5d6184;
+  --color-border: #e4e7f7;
   --color-destructive: #dc2626;
-  --color-ring: #0f766e;
+  --color-ring: #6366f1;
 
-  --glass-bg: rgba(255, 255, 255, 0.72);
-  --glass-bg-strong: rgba(255, 255, 255, 0.88);
-  --glass-outline: rgba(15, 118, 110, 0.12);
-  --glass-shadow: 0 18px 44px -30px rgba(15, 47, 44, 0.45),
+  /* Signature gradient hero (identical in light + dark) */
+  --hero-gradient: linear-gradient(135deg, #4338ca 0%, #4f46e5 48%, #7c3aed 100%);
+  --hero-on: #ffffff;
+  --hero-on-muted: rgba(235, 237, 255, 0.94);
+  --hero-accent: #fcd34d;
+  --color-badge-text: #4338ca;
+
+  --glass-bg: rgba(255, 255, 255, 0.74);
+  --glass-bg-strong: rgba(255, 255, 255, 0.92);
+  --glass-outline: rgba(79, 70, 229, 0.12);
+  --glass-shadow:
+    0 1px 2px rgba(30, 27, 75, 0.05),
+    0 20px 46px -30px rgba(49, 46, 129, 0.4),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --glass-blur: blur(22px) saturate(155%);
-  --solid-surface: rgba(255, 255, 255, 0.94);
+  --glass-blur: blur(22px) saturate(160%);
+  --solid-surface: rgba(255, 255, 255, 0.96);
   --solid-surface-strong: #ffffff;
   --surface-bg: var(--solid-surface);
   --surface-blur: none;
-  --gradient-primary: linear-gradient(135deg, #0b5f59, #0f766e);
+  --gradient-primary: linear-gradient(135deg, #4f46e5 0%, #6d28d9 100%);
 
-  --segment-track: rgba(15, 118, 110, 0.09);
+  --segment-track: #eceefb;
   --segment-thumb: #ffffff;
-  --segment-text: #0f2f2c;
-  --segment-active-text: #0f766e;
+  --segment-text: #5d6184;
+  --segment-active-text: #4338ca;
 
-  --priority-high-bg: #ffedd5;
-  --priority-high-text: #9a3412;
-  --priority-medium-bg: #ccfbf1;
-  --priority-medium-text: #115e59;
-  --priority-low-bg: #e3eef0;
-  --priority-low-text: #4b6367;
+  --priority-high-bg: #fef3c7;
+  --priority-high-text: #92400e;
+  --priority-medium-bg: #e0e7ff;
+  --priority-medium-text: #3730a3;
+  --priority-low-bg: #eef0f6;
+  --priority-low-text: #5b6079;
 
-  --radius-sm: 10px;
-  --radius-md: 16px;
-  --radius-lg: 22px;
-  --transition: 170ms cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-card:
+    0 1px 2px rgba(30, 27, 75, 0.04),
+    0 16px 36px -24px rgba(49, 46, 129, 0.32);
+  --shadow-float: 0 16px 44px -14px rgba(49, 46, 129, 0.4);
+
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --transition: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --color-primary: #2dd4bf;
-  --color-primary-strong: #14b8a6;
-  --color-on-primary: #042f2e;
-  --color-accent: #fb923c;
+  /* ── Indigo Focus design tokens (dark) ──────────────────────────────── */
+  --color-primary: #a5b4fc; /* indigo 300 — text / icons on dark */
+  --color-primary-strong: #6366f1; /* indigo 500 — fills / checkboxes */
+  --color-primary-soft: #1c1c3c;
+  --color-on-primary: #ffffff;
+  --color-accent: #fbbf24;
+  --color-accent-strong: #f59e0b;
   --color-violet: #a78bfa;
-  --color-background: #08131c;
-  --color-foreground: #e6f4f1;
-  --color-card: #10232c;
-  --color-muted: #1b3640;
-  --color-muted-foreground: #a8c2c6;
-  --color-border: rgba(148, 226, 213, 0.16);
-  --color-destructive: #f87171;
-  --color-ring: #2dd4bf;
+  --color-success: #34d399;
+  --color-background: #0a0a17;
+  --color-foreground: #eceefe;
+  --color-card: #15152b;
+  --color-muted: #20203e;
+  --color-muted-foreground: #a4a8d0;
+  --color-border: rgba(165, 180, 252, 0.13);
+  --color-destructive: #fb7185;
+  --color-ring: #818cf8;
 
-  --glass-bg: rgba(16, 35, 44, 0.66);
-  --glass-bg-strong: rgba(16, 35, 44, 0.86);
-  --glass-outline: rgba(148, 226, 213, 0.15);
-  --glass-shadow: 0 22px 50px -28px rgba(0, 0, 0, 0.85),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  --glass-blur: blur(24px) saturate(145%);
-  --solid-surface: rgba(16, 35, 44, 0.95);
-  --solid-surface-strong: #142c37;
+  --glass-bg: rgba(21, 21, 43, 0.68);
+  --glass-bg-strong: rgba(21, 21, 43, 0.9);
+  --glass-outline: rgba(165, 180, 252, 0.14);
+  --glass-shadow:
+    0 24px 54px -28px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --glass-blur: blur(24px) saturate(150%);
+  --solid-surface: rgba(21, 21, 43, 0.96);
+  --solid-surface-strong: #1b1b38;
   --surface-bg: var(--solid-surface);
   --surface-blur: none;
-  --gradient-primary: linear-gradient(135deg, #0f766e, #14b8a6);
+  --gradient-primary: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
 
-  --segment-track: rgba(148, 226, 213, 0.1);
-  --segment-thumb: #14b8a6;
-  --segment-text: #e6f4f1;
-  --segment-active-text: #042f2e;
+  --segment-track: rgba(165, 180, 252, 0.1);
+  --segment-thumb: #6366f1;
+  --segment-text: #c3c7ee;
+  --segment-active-text: #ffffff;
 
-  --priority-high-bg: #431407;
-  --priority-high-text: #fdba74;
-  --priority-medium-bg: #134e4a;
-  --priority-medium-text: #99f6e4;
-  --priority-low-bg: #1b3640;
-  --priority-low-text: #a8c2c6;
+  --priority-high-bg: rgba(245, 158, 11, 0.16);
+  --priority-high-text: #fcd34d;
+  --priority-medium-bg: rgba(99, 102, 241, 0.22);
+  --priority-medium-text: #c7d2fe;
+  --priority-low-bg: rgba(148, 163, 184, 0.14);
+  --priority-low-text: #b6bbdb;
+  --color-badge-text: #c7d2fe;
+
+  --shadow-card: 0 20px 48px -28px rgba(0, 0, 0, 0.82);
+  --shadow-float: 0 20px 54px -18px rgba(0, 0, 0, 0.8);
+
+  color-scheme: dark;
 }
 
 * {
@@ -113,6 +144,12 @@ body {
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-primary) 30%, transparent);
+  color: var(--color-foreground);
 }
 
 button,
@@ -156,17 +193,22 @@ button:disabled {
   pointer-events: none;
   background:
     radial-gradient(
-      460px 340px at 5% 2%,
-      color-mix(in srgb, var(--color-primary) 14%, transparent),
+      520px 380px at 4% -4%,
+      color-mix(in srgb, var(--color-primary) 17%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      480px 380px at 102% 14%,
+      color-mix(in srgb, var(--color-violet) 14%, transparent),
       transparent 72%
     ),
     radial-gradient(
-      420px 360px at 96% 24%,
-      color-mix(in srgb, var(--color-violet) 9%, transparent),
+      460px 360px at 50% 112%,
+      color-mix(in srgb, var(--color-primary) 10%, transparent),
       transparent 72%
     ),
     radial-gradient(
-      380px 320px at 10% 88%,
+      380px 320px at 8% 92%,
       color-mix(in srgb, var(--color-accent) 7%, transparent),
       transparent 72%
     ),
@@ -233,14 +275,16 @@ button:disabled {
 }
 
 .brand-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
   background: var(--gradient-primary);
   color: var(--color-on-primary);
   display: grid;
   place-items: center;
-  box-shadow: 0 8px 18px -8px var(--color-primary-strong);
+  box-shadow:
+    0 10px 22px -8px color-mix(in srgb, var(--color-primary) 75%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .date-pill {
@@ -326,7 +370,7 @@ button:disabled {
   position: relative;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--color-primary-strong), var(--color-primary), #5eead4);
+  background: linear-gradient(90deg, var(--color-primary-strong), var(--color-primary), var(--color-violet));
   box-shadow: 0 0 18px -2px color-mix(in srgb, var(--color-primary) 65%, transparent);
   transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1138,5 +1182,201 @@ button {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   Indigo Focus — signature redesign layer
+   Gradient hero, floating dock, refined elevation and indigo/violet + amber
+   accents. Loaded last so these rules win the cascade over base components.
+   ========================================================================== */
+
+/* ── Brand wordmark ─────────────────────────────────────────────────────── */
+.brand {
+  font-size: 16px;
+  letter-spacing: -0.03em;
+}
+
+.brand-name {
+  font-weight: 800;
+}
+
+/* ── Date pill gets a soft indigo tint ───────────────────────────────────── */
+.date-pill {
+  background: color-mix(in srgb, var(--color-primary) 9%, var(--solid-surface-strong));
+  border-color: color-mix(in srgb, var(--color-primary) 18%, transparent);
+}
+
+/* ── Signature gradient progress / history hero ─────────────────────────── */
+.glass-card.hero-card,
+.spotlight-card.hero-card {
+  padding: 24px;
+  color: var(--hero-on);
+  border-color: rgba(255, 255, 255, 0.16);
+  background:
+    radial-gradient(120% 150% at 94% -12%, rgba(255, 255, 255, 0.22), transparent 48%),
+    radial-gradient(95% 130% at -12% 118%, rgba(252, 211, 77, 0.2), transparent 52%),
+    var(--hero-gradient);
+  box-shadow:
+    0 28px 58px -28px rgba(67, 56, 202, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+:root .hero-card .overline {
+  color: var(--hero-on-muted);
+}
+
+:root .hero-card .hero-subtitle {
+  color: var(--hero-on-muted);
+}
+
+:root .hero-card .hero-count,
+:root .hero-card .plain-stat {
+  color: #ffffff;
+}
+
+:root .hero-card .hero-percent,
+:root .hero-card .plain-percent {
+  color: var(--hero-accent);
+}
+
+:root .hero-card .progress-track {
+  height: 12px;
+  margin-top: 20px;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 3px rgba(30, 27, 75, 0.28);
+}
+
+:root .hero-card .progress-fill {
+  background: linear-gradient(90deg, #fbbf24 0%, #f59e0b 55%, #fcd34d 100%);
+  box-shadow: 0 0 18px -2px rgba(251, 191, 36, 0.8);
+}
+
+:root .hero-card .yesterday-chip {
+  margin-top: 16px;
+  background: rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #eef0ff;
+}
+
+:root .hero-card .yesterday-chip.is-muted {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(238, 240, 255, 0.78);
+}
+
+:root .hero-card .yesterday-rate {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+/* ── Cleaner elevated cards ─────────────────────────────────────────────── */
+.glass-card {
+  box-shadow: var(--shadow-card);
+}
+
+.task-card {
+  box-shadow: var(--shadow-card);
+  transition:
+    transform var(--transition),
+    border-color var(--transition),
+    box-shadow var(--transition);
+}
+
+.task-card:hover {
+  box-shadow: 0 16px 34px -20px rgba(49, 46, 129, 0.5);
+}
+
+:root[data-theme='dark'] .task-card:hover {
+  box-shadow: 0 18px 38px -20px rgba(0, 0, 0, 0.85);
+}
+
+/* ── Composer ───────────────────────────────────────────────────────────── */
+.composer {
+  border-radius: 20px;
+  box-shadow: var(--shadow-card);
+}
+
+.add-button {
+  border-radius: 14px;
+}
+
+/* ── Filter segmented control ───────────────────────────────────────────── */
+.simple-segment {
+  border-radius: 16px;
+}
+
+.simple-segment__item.is-active {
+  box-shadow: 0 5px 14px -5px rgba(49, 46, 129, 0.4);
+}
+
+:root[data-theme='dark'] .simple-segment__item.is-active {
+  box-shadow: 0 8px 18px -6px rgba(99, 102, 241, 0.65);
+}
+
+/* ── Floating bottom dock ────────────────────────────────────────────────── */
+.simple-bottom-nav {
+  border-radius: 22px;
+  padding: 7px;
+  box-shadow: var(--shadow-float);
+}
+
+.simple-nav-tab {
+  border-radius: 16px;
+}
+
+.simple-nav-tab.is-active {
+  background: var(--gradient-primary);
+  color: #ffffff;
+  box-shadow:
+    0 12px 24px -10px rgba(99, 102, 241, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.simple-nav-badge {
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  color: var(--color-badge-text);
+}
+
+.simple-nav-tab.is-active .simple-nav-badge {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+/* ── Weekly activity chart ──────────────────────────────────────────────── */
+.chart-bar-fill {
+  background: linear-gradient(180deg, #818cf8 0%, #4f46e5 100%);
+}
+
+.chart-bar-fill.is-today {
+  background: linear-gradient(180deg, #fcd34d 0%, #f59e0b 100%);
+  box-shadow: 0 8px 16px -7px rgba(245, 158, 11, 0.75);
+}
+
+.chart-day.is-selected {
+  border-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
+}
+
+/* ── Offline banner gets a defined warning edge ─────────────────────────── */
+.offline-banner {
+  border: 1px solid color-mix(in srgb, var(--color-accent-strong) 32%, transparent);
+  box-shadow: 0 12px 28px -20px rgba(146, 64, 14, 0.6);
+}
+
+/* ── Confirmation dialog ────────────────────────────────────────────────── */
+.dialog-backdrop {
+  background: rgba(10, 10, 23, 0.64);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.dialog {
+  box-shadow: var(--shadow-float);
+}
+
+/* ── Larger desktop hero typography ────────────────────────────────────── */
+@media (hover: hover) and (pointer: fine) and (min-width: 768px) {
+  .glass-card.hero-card,
+  .spotlight-card.hero-card {
+    padding: 28px 30px;
   }
 }

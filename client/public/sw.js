@@ -3,7 +3,7 @@
 
 // Bump on every deploy that changes cached assets or API behavior so old
 // app-shell/API caches on phones are purged during the activate event.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `${VERSION}-shell`;
 const STATIC = `${VERSION}-static`;
 const API = `${VERSION}-api`;

@@ -40,7 +40,7 @@ export function ProgressCard({ stats, yesterday, theme }) {
               fontWeight={700}
               suffix="%"
               intro={false}
-              textColor="var(--color-primary)"
+              textColor="var(--hero-accent)"
             />
           )}
         </div>
@@ -85,14 +85,14 @@ export function ProgressCard({ stats, yesterday, theme }) {
     <SpotlightCard
       className="hero-card"
       theme={dark ? 'dark' : 'light'}
-      spotlightColor={dark ? 'rgba(45, 212, 191, 0.30)' : 'rgba(13, 148, 136, 0.24)'}
-      intensity={0.24}
+      spotlightColor="rgba(255, 255, 255, 0.28)"
+      intensity={0.22}
       spotlightSize={320}
       ambient
       style={{
         '--spotlight-card-surface': 'var(--glass-bg)',
         '--spotlight-card-shadow': 'var(--glass-shadow)',
-        '--spotlight-card-border': 'var(--glass-border)',
+        '--spotlight-card-border': 'var(--glass-outline)',
       }}
     >
       {content}

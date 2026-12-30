@@ -1,11 +1,11 @@
 {
-  "name": "Daily Todo",
+  "name": "Daily Todo — Indigo Focus",
   "short_name": "Daily Todo",
-  "description": "A simple daily to-do list for mobile and desktop",
+  "description": "A calm, focused daily to-do list for mobile and desktop",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f0fdfa",
-  "theme_color": "#0d9488",
+  "background_color": "#f5f5fd",
+  "theme_color": "#4f46e5",
   "icons": [
     {
       "src": "/icon.svg",

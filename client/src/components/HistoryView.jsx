@@ -76,7 +76,7 @@ export function HistoryView({ history, today, offline, theme }) {
               fontWeight={700}
               suffix="%"
               intro={false}
-              textColor="var(--color-primary)"
+              textColor="var(--hero-accent)"
             />
           )}
         </div>
@@ -103,13 +103,13 @@ export function HistoryView({ history, today, offline, theme }) {
         <SpotlightCard
           className="hero-card"
           theme={dark ? 'dark' : 'light'}
-          spotlightColor={dark ? 'rgba(45, 212, 191, 0.28)' : 'rgba(13, 148, 136, 0.22)'}
+          spotlightColor="rgba(255, 255, 255, 0.26)"
           intensity={0.2}
           ambient
           style={{
             '--spotlight-card-surface': 'var(--glass-bg)',
             '--spotlight-card-shadow': 'var(--glass-shadow)',
-            '--spotlight-card-border': 'var(--glass-border)',
+            '--spotlight-card-border': 'var(--glass-outline)',
           }}
         >
           {summary}

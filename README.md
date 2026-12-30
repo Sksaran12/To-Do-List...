@@ -7,7 +7,7 @@ A mobile-first daily to-do list web app built as a hands-on project for the 6–
 | Layer | Choice | Why |
 | --- | --- | --- |
 | Frontend | React 19 + Vite | Component/hook practice, fast dev server |
-| Styling | Plain CSS with custom-property design tokens ("Aurora Glass") | Learn CSS fundamentals directly; frosted glass surfaces, ambient mesh, light + dark themes |
+| Styling | Plain CSS with custom-property design tokens ("Indigo Focus") | Learn CSS fundamentals directly; gradient hero, soft elevation, ambient mesh, light + dark themes |
 | UI components | [React Bits](https://www.reactbits.dev/) source-you-own components + `motion` | Polished springs, gliding tabs, spotlight cards, odometer counters |
 | Backend | Node.js 22 + Express 5 | REST API, middleware, validation |
 | Database | SQLite via built-in `node:sqlite` | Real SQL with zero install or DB service; file at `server/data/todo.db` |
