@@ -15,7 +15,8 @@
     "build": "npm run build -w client",
     "start": "npm run start -w server",
     "test": "npm run test -w server",
-    "backup": "node server/scripts/backup.js"
+    "backup": "node server/scripts/backup.js",
+    "backup:remote": "node server/scripts/backup-remote.js"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

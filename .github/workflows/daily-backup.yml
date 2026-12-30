@@ -8,15 +8,59 @@ on:
 jobs:
   backup:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Download online SQLite snapshot and compress
+      - name: Verify required secrets are configured
         env:
           APP_URL: ${{ secrets.APP_URL }}
           BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
         run: |
-          curl -fsSL -X POST \
+          missing=0
+          if [ -z "$APP_URL" ]; then
+            echo "::error::Missing APP_URL secret. Set it to your Render URL, e.g. https://daily-todo-api.onrender.com"
+            missing=1
+          fi
+          if [ -z "$BACKUP_TOKEN" ]; then
+            echo "::error::Missing BACKUP_TOKEN secret. It must match the BACKUP_TOKEN env var on Render."
+            missing=1
+          fi
+          if [ "$missing" -eq 1 ]; then exit 1; fi
+          echo "Secrets present. APP_URL host: $(echo "$APP_URL" | sed -E 's#https?://([^/]+).*#\1#')"
+
+      - name: Warm up the API (free-tier cold start can take ~60s)
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            echo "Health check attempt $i..."
+            if curl -fsS --connect-timeout 15 --max-time 90 "$APP_URL/api/health"; then
+              echo ""
+              echo "API is warm."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::API did not become healthy. Check the Render service and APP_URL."
+          exit 1
+
+      - name: Download backup from the admin endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+        run: |
+          # --fail-with-body keeps the JSON error (e.g. Unauthorized) in the logs.
+          curl -fsS --fail-with-body \
+            --retry 3 --retry-all-errors --retry-delay 5 \
+            --connect-timeout 20 --max-time 180 \
+            -X POST \
             -H "Authorization: Bearer $BACKUP_TOKEN" \
-            "$APP_URL/api/admin/backup" -o todo-backup.bin
+            "$APP_URL/api/admin/backup" \
+            -o todo-backup.bin
+          test -s todo-backup.bin || { echo "::error::Backup file is empty"; exit 1; }
+          echo "Downloaded $(wc -c < todo-backup.bin) bytes"
+
+      - name: Compress backup
+        run: |
           gzip -9 todo-backup.bin
           ls -lh todo-backup.bin.gz
 

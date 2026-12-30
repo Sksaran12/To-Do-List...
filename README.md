@@ -207,6 +207,14 @@ GitHub repo → **Settings → Secrets and variables → Actions**, add:
 
 `.github/workflows/daily-backup.yml` runs at 03:00 UTC, calls `POST /api/admin/backup` (which exports all rows as a timestamped JSON, protected by the bearer token), gzips it, and stores it as a **90-day GitHub Actions artifact**. Test via **Actions → Daily Todo Backup → Run workflow**. Restore by importing the JSON into Neon (or re-running the same `tasks` schema and inserting rows).
 
+**Backup without GitHub Actions (works from your PC now):** add `BACKUP_TOKEN=<same token>` to `.env.local` (or set it in your shell), then run:
+
+```bash
+npm run backup:remote
+```
+
+This calls the live admin endpoint and writes both `server/backups/remote-todo-<timestamp>.json` and a `.gz` copy (the folder is git-ignored). Useful if GitHub Actions runners are queued or unavailable.
+
 ### Step 6 — Verify and keep it warm (free)
 ```bash
 curl https://daily-todo-api.onrender.com/api/health   # {"status":"ok","backend":"postgres"}
