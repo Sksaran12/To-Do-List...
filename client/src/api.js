@@ -44,7 +44,7 @@ async function request(path, options = {}) {
       ...(options.headers ?? {}),
     },
     // Render/Neon free tiers sleep when idle; first request can take 30–60s to wake.
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(60_000),
   });
 
   if (!response.ok) {

@@ -1,7 +1,9 @@
 /* Service worker: caches the app shell and hashed assets, and gives offline
    fallbacks for read-only API requests. Never caches mutations. */
 
-const VERSION = 'v1';
+// Bump on every deploy that changes cached assets or API behavior so old
+// app-shell/API caches on phones are purged during the activate event.
+const VERSION = 'v2';
 const SHELL = `${VERSION}-shell`;
 const STATIC = `${VERSION}-static`;
 const API = `${VERSION}-api`;

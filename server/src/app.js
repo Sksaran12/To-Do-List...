@@ -22,6 +22,62 @@ function readCookie(header, name) {
   return null;
 }
 
+/**
+ * Build the CORS origin allow-list from the environment.
+ *
+ * CORS_ORIGIN is a comma-separated list where each entry is one of:
+ *   - exact origin:   https://my-app.vercel.app
+ *   - wildcard host:  https://*.vercel.app   ("*" matches any host labels)
+ *   - "*"             reflect any request origin (credential-safe: the request
+ *                     origin is echoed, never the literal "*")
+ *
+ * CORS_ALLOW_VERCEL_PREVIEWS=1 additionally allows every https://*.vercel.app
+ * deployment URL, which keeps preview/hashed Vercel URLs working without
+ * editing env vars after every deploy.
+ *
+ * Returns null when CORS should stay wide open (same-origin single service).
+ * When CROSS_ORIGIN=1 but no list is configured, it returns a match-all list
+ * so a split Vercel -> Render deploy is never bricked by a missing env var.
+ */
+export function buildCorsOrigins(env = process.env) {
+  const patterns = [];
+
+  const addEntry = (rawEntry) => {
+    let entry = String(rawEntry ?? '').trim();
+    if (!entry) return;
+    if (entry === '*') {
+      patterns.push(/.*/);
+      return;
+    }
+    // Normalize: origins are case-insensitive and must not carry a path/trailing slash.
+    entry = entry.toLowerCase().replace(/\/+$/, '');
+    if (entry.includes('*')) {
+      const source = entry
+        .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/\*/g, '[^/]+?');
+      patterns.push(new RegExp(`^${source}$`, 'i'));
+    } else {
+      patterns.push(entry);
+    }
+  };
+
+  if (env.CORS_ORIGIN) env.CORS_ORIGIN.split(',').forEach(addEntry);
+
+  if (env.CORS_ALLOW_VERCEL_PREVIEWS === '1') {
+    patterns.push(/^https:\/\/([a-z0-9-]+\.)*vercel\.app$/i);
+  }
+
+  if (patterns.length === 0 && env.CROSS_ORIGIN === '1') {
+    patterns.push(/.*/);
+  }
+
+  return patterns.length > 0 ? patterns : null;
+}
+
+function describeCorsOrigins(list) {
+  return list.map((origin) => (origin instanceof RegExp ? origin.toString() : origin)).join(', ');
+}
+
 /** Simple per-IP sliding-window limiter: protects a single-instance deploy from abuse. */
 function rateLimiter({ max = 180, windowMs = 60_000 } = {}) {
   const hits = new Map();
@@ -57,14 +113,21 @@ export async function createApp({
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
-  // Split deploy: allow only your Vercel origin(s) and credentialed requests.
-  const allowedOrigins = process.env.CORS_ORIGIN
-    ? process.env.CORS_ORIGIN.split(',').map((origin) => origin.trim())
-    : null;
+  // Split deploy (Vercel -> Render): exact origins, wildcard hosts, or "*".
+  // With credentials we must echo the request origin (cors does this for
+  // RegExp/array matches); a literal "*" is converted to a match-all RegExp.
+  const corsOrigins = buildCorsOrigins();
+  if (!quiet) {
+    console.log(
+      corsOrigins
+        ? `CORS allow-list: ${describeCorsOrigins(corsOrigins)}`
+        : 'CORS: default wide-open (set CORS_ORIGIN to restrict to your Vercel domain)',
+    );
+  }
   app.use(
-    allowedOrigins
+    corsOrigins
       ? cors({
-          origin: allowedOrigins,
+          origin: corsOrigins,
           credentials: true,
           allowedHeaders: ['Content-Type', 'X-User-Id'],
           methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],

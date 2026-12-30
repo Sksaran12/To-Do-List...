@@ -3,8 +3,10 @@ dist/
 server/data/*.db
 server/data/*.db-shm
 server/data/*.db-wal
+server/backups/
 .env
 *.log
 .DS_Store
 .neon
 .env.local
+.npm_cache/

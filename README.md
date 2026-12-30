@@ -175,35 +175,37 @@ In your screenshot Render already detected the `Dockerfile` and shows **$0 / mon
    | --- | --- |
    | `DATABASE_URL` | your Neon connection string |
    | `NODE_ENV` | `production` |
-   | `CORS_ORIGIN` | `https://<your-vercel-app>.vercel.app` |
+   | `CORS_ORIGIN` | `https://to-do-list-self-one-37.vercel.app` (**no trailing slash**), or `https://*.vercel.app` after deploying the wildcard-aware server |
    | `CROSS_ORIGIN` | `1` |
-   | `BACKUP_TOKEN` | generate with `openssl rand -hex 32` |
+   | `BACKUP_TOKEN` | a fresh random secret, e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
    | `NODE_VERSION` | `22.23.2` *(Dockerfile uses `node:22-alpine` already)* |
+
+   > **CORS gotcha:** browsers send the `Origin` header without a trailing slash. Pasting `https://your-app.vercel.app/` (with `/`) into `CORS_ORIGIN` makes exact matching fail and the app shows **"Offline mode"** even though the API is healthy. The server now strips trailing slashes and supports wildcard entries (`https://*.vercel.app`) plus `CORS_ALLOW_VERCEL_PREVIEWS=1`, so hashed Vercel deployment URLs keep working. Multiple origins can be comma-separated.
 
 3. **Health Check Path:** `/api/health` (returns `{"status":"ok","backend":"postgres"}`).
 4. **No persistent disk needed** — data is in Neon. Render injects `PORT`; the Dockerfile uses `npm ci`, `npm run build`, `npm start` and binds to that port.
 
 ### Step 4 — Vercel Free Frontend
-In your second screenshot, **Root Directory** dialog: **select the root option** (`To-Do-List... (root)`) and click **Continue** — *not* `client/, because `vercel.json` lives at the root and configures `npm install && npm run build` → `client/dist`.
+In the **Root Directory** dialog: **select the root option** (`To-Do-List... (root)`) and click **Continue** — *not* `client/`, because `vercel.json` lives at the root and configures `npm install && npm run build` → `client/dist`.
 
-1. **Framework Preset:** Vite (auto-detected from `vercel.json`)
+1. **Framework Preset:** Vite (auto-detected from `vercel.json`; pick it manually if detection warns about a missing cache directory)
 2. **Environment Variable:** `VITE_API_URL` = `https://daily-todo-api.onrender.com`
 3. Click **Deploy**.
 
-After deploy, verify the app at `https://to-do-list-three-iota-63.vercel.app/` — tasks added on one handset should not appear on another (per-browser `X-User-Id` isolation).
+After deploy, open the Vercel URL (currently `https://to-do-list-self-one-37.vercel.app/`) on your phone — tasks added on one handset should not appear on another (per-browser `X-User-Id` isolation). Each new Vercel deployment can get a new hashed URL; either use the stable production domain from **Vercel → Project → Domains**, or set `CORS_ORIGIN=https://*.vercel.app` on Render.
 
 ### Step 5 — Automatic daily backups (free)
+
+Generate a token locally (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) and set the **same value** in both Render (`BACKUP_TOKEN`) and GitHub:
 
 GitHub repo → **Settings → Secrets and variables → Actions**, add:
 
 | Secret | Value |
 | --- | --- |
 | `APP_URL` | `https://daily-todo-api.onrender.com` |
-| `BACKUP_TOKEN` | `fadb899bac217e3a5494d991c521669ad1bfef0465724bfdebcbdb2d20ad52ff` |
+| `BACKUP_TOKEN` | the same random token set on Render (never commit it) |
 
-The daily 03:00 UTC backup job calls `POST /api/admin/backup` (protected by the bearer token), gzips the export, and stores it as a **90-day GitHub Actions artifact**. Test via **Actions → Daily Todo Backup → Run workflow**. Restore by importing the JSON into Neon (or re-running the same `tasks` schema and inserting rows).
-
-`.github/workflows/daily-backup.yml` runs at 03:00 UTC, calls `POST /api/admin/backup` (which exports all rows as a timestamped JSON), gzips it, and stores it as a **90-day GitHub Actions artifact**. Test via **Actions → Daily Todo Backup → Run workflow**. Restore by importing the JSON into Neon (or re-running the same `tasks` schema and inserting rows).
+`.github/workflows/daily-backup.yml` runs at 03:00 UTC, calls `POST /api/admin/backup` (which exports all rows as a timestamped JSON, protected by the bearer token), gzips it, and stores it as a **90-day GitHub Actions artifact**. Test via **Actions → Daily Todo Backup → Run workflow**. Restore by importing the JSON into Neon (or re-running the same `tasks` schema and inserting rows).
 
 ### Step 6 — Verify and keep it warm (free)
 ```bash
