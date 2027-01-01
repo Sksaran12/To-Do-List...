@@ -46,9 +46,9 @@ npm start         # single-server mode: Express serves API + built app on http:/
 
 ## Features
 
-- Add tasks with priority (`low` / `medium` / `high`), mark complete, delete, clear completed, and reset the day (with confirmation).
+- Add tasks with priority (`low` / `medium` / `high`), mark complete, delete, clear completed, and archive the day (with confirmation).
 - Daily progress counter and percentage bar (`X of Y tasks completed`).
-- **Automatic daily reset**: tasks are scoped by local date (`YYYY-MM-DD`). At midnight (or when you return to the tab), the app reloads today's empty list while past days stay archived.
+- **Nothing is auto-deleted**: tasks are scoped by local date (`YYYY-MM-DD`), and **unfinished tasks from earlier days carry forward** into today's list (marked "Carried") until you complete them. Completed tasks stay in their original day's history. "Reset today" and delete use a **soft archive** (`archived` column), so cleared tasks remain visible in History and backups instead of being permanently erased.
 - **Yesterday summary** and a **7-day activity chart** with clickable bars to inspect archived tasks.
 - **Per-browser privacy**: on first API call the server sets an `HttpOnly` cookie (`tid`) and every query is scoped to that user, so multiple people can use one deployment without seeing each other's tasks. This is frictionless anonymous isolation, not full authentication — add bcrypt/JWT later if you need real accounts across devices.
 - **Offline fallback & caching**: tasks are cached in `localStorage` under `daily-todo:YYYY-MM-DD`, weekly history is cached too, and a production service worker (`client/public/sw.js`) caches the app shell, hashed assets, and read-only API responses for instant repeat loads. Express serves hashed assets with `immutable` cache headers and API reads with ETag revalidation.

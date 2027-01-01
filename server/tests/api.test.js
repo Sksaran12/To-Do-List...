@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -49,13 +50,10 @@ after(async () => {
   fs.rmSync(backupDir, { recursive: true, force: true });
 });
 
-const TEST_USER = '99999999-9999-4999-8999-999999999999';
-
 beforeEach(async () => {
-  // Keep each test independent by clearing today and yesterday for the test user.
-  cookie = `tid=${TEST_USER}`;
-  await store.clearTasks(toLocalDateISO(), TEST_USER);
-  await store.clearTasks(shiftDateISO(toLocalDateISO(), -1), TEST_USER);
+  // Fresh anonymous identity per test: archived rows are intentionally kept
+  // forever, so a unique user id guarantees complete isolation between tests.
+  cookie = `tid=${crypto.randomUUID()}`;
 });
 
 describe('Daily Todo API', () => {
@@ -133,9 +131,17 @@ describe('Daily Todo API', () => {
     assert.equal(missing.status, 404);
   });
 
-  it('isolates days, clears only today, and reports yesterday in history', async () => {
+  it('carries unfinished past tasks forward, archives today on reset, and keeps history', async () => {
     const yesterday = shiftDateISO(toLocalDateISO(), -1);
-    await api('/api/tasks', { method: 'POST', body: { title: 'Yesterday task', date: yesterday } });
+    const carried = await api('/api/tasks', {
+      method: 'POST',
+      body: { title: 'Yesterday open', date: yesterday },
+    });
+    const doneYesterday = await api('/api/tasks', {
+      method: 'POST',
+      body: { title: 'Yesterday done', date: yesterday },
+    });
+    await api(`/api/tasks/${doneYesterday.body.id}`, { method: 'PUT', body: { completed: true } });
     const done = await api('/api/tasks', {
       method: 'POST',
       body: { title: 'Today done', date: toLocalDateISO() },
@@ -144,23 +150,28 @@ describe('Daily Todo API', () => {
     await api('/api/tasks', { method: 'POST', body: { title: 'Today open' } });
 
     const todayList = await api('/api/tasks');
-    assert.equal(todayList.body.tasks.length, 2);
-
-    const archive = await api(`/api/history/archive?date=${yesterday}`);
-    assert.equal(archive.body.tasks.length, 1);
-    assert.equal(archive.body.tasks[0].title, 'Yesterday task');
+    // Today's 2 tasks + yesterday's unfinished task carried forward.
+    assert.equal(todayList.body.tasks.length, 3);
+    const carriedItem = todayList.body.tasks.find((task) => task.id === carried.body.id);
+    assert.equal(carriedItem.carriedOver, true);
+    assert.equal(todayList.body.tasks.some((task) => task.id === doneYesterday.body.id), false);
 
     const history = await api('/api/history?days=7');
     assert.equal(history.body.daily.length, 7);
-    assert.equal(history.body.yesterday.totalTasks, 1);
-    assert.equal(history.body.yesterday.completedTasks, 0);
+    assert.equal(history.body.yesterday.totalTasks, 2);
+    assert.equal(history.body.yesterday.completedTasks, 1);
     assert.equal(history.body.daily.at(-1).completionPercentage, 50);
 
+    // Reset today archives today's rows only; the carried-over task stays active.
     const cleared = await api('/api/tasks', { method: 'DELETE' });
     assert.equal(cleared.body.deletedCount, 2);
-    assert.equal((await api('/api/tasks')).body.tasks.length, 0);
-    // Yesterday's archived tasks are untouched.
-    assert.equal((await api(`/api/history/archive?date=${yesterday}`)).body.tasks.length, 1);
+    const afterReset = await api('/api/tasks');
+    assert.equal(afterReset.body.tasks.length, 1);
+    assert.equal(afterReset.body.tasks[0].id, carried.body.id);
+
+    // Soft-archived tasks remain visible in History instead of being erased.
+    assert.equal((await api(`/api/history/archive?date=${toLocalDateISO()}`)).body.tasks.length, 2);
+    assert.equal((await api(`/api/history/archive?date=${yesterday}`)).body.tasks.length, 2);
   });
 
   it('issues an HttpOnly cookie and isolates each browser user', async () => {

@@ -139,7 +139,11 @@ export function useTasks() {
           commitLocal([]);
         } else if (result?.id !== undefined) {
           const tasks = day.tasks.some((item) => item.id === result.id)
-            ? day.tasks.map((item) => (item.id === result.id ? result : item))
+            ? day.tasks.map((item) =>
+                item.id === result.id
+                  ? { ...result, ...(item.carriedOver ? { carriedOver: true } : {}) }
+                  : item,
+              )
             : [...day.tasks, result];
           commitLocal(tasks);
         } else {

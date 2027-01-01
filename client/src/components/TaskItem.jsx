@@ -20,6 +20,7 @@ export function TaskItem({ task, onToggle, onDelete, busy }) {
         strikeLag={0.1}
         ariaLabel={`${task.completed ? 'Mark incomplete' : 'Mark complete'}: ${task.title}`}
       />
+      {task.carriedOver && <span className="carried-badge" title="Broken forward from an earlier day">Carried</span>}
       <span className={`priority-pill priority-pill--${task.priority}`}>{task.priority}</span>
       <button
         type="button"

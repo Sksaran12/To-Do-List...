@@ -84,6 +84,7 @@ function createSqliteStore(dbPath) {
       priority       TEXT    NOT NULL DEFAULT 'medium'
                      CHECK (priority IN ('high', 'medium', 'low')),
       completed      INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
+      archived       INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
       task_date      TEXT    NOT NULL,
       created_date   TEXT    NOT NULL,
       completed_date TEXT,
@@ -97,6 +98,9 @@ function createSqliteStore(dbPath) {
   if (!columns.some((col) => col.name === 'user_id')) {
     db.exec("ALTER TABLE tasks ADD COLUMN user_id TEXT NOT NULL DEFAULT 'default';");
     db.exec('CREATE INDEX IF NOT EXISTS idx_tasks_user_date ON tasks(user_id, task_date);');
+  }
+  if (!columns.some((col) => col.name === 'archived')) {
+    db.exec('ALTER TABLE tasks ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;');
   }
 
   const getTask = (id, userId = 'default') =>
@@ -113,11 +117,18 @@ function createSqliteStore(dbPath) {
       db.prepare('SELECT 1').get();
     },
 
+    // Active list = today's tasks + unfinished tasks carried forward from earlier days.
+    // Nothing is auto-deleted at midnight; completed tasks stay in their original day's history.
     async listTasks(date = toLocalDateISO(), userId = 'default') {
       const rows = db
-        .prepare('SELECT * FROM tasks WHERE user_id = ? AND task_date = ? ORDER BY completed ASC, id ASC')
-        .all(userId, date);
-      const tasks = rows.map(toTask);
+        .prepare(`
+          SELECT * FROM tasks
+          WHERE user_id = ? AND archived = 0
+            AND (task_date = ? OR (task_date < ? AND completed = 0))
+          ORDER BY (task_date < ?) DESC, completed ASC, id ASC
+        `)
+        .all(userId, date, date, date);
+      const tasks = rows.map((row) => ({ ...toTask(row), carriedOver: row.task_date < date }));
       return { date, tasks, stats: summarize(date, tasks) };
     },
 
@@ -150,12 +161,17 @@ function createSqliteStore(dbPath) {
       return getTask(id, userId);
     },
 
+    // Soft-archive: tasks are hidden from the active list but kept for History/backups.
     async deleteTask(id, userId = 'default') {
-      return db.prepare('DELETE FROM tasks WHERE id = ? AND user_id = ?').run(id, userId).changes > 0;
+      return db
+        .prepare('UPDATE tasks SET archived = 1 WHERE id = ? AND user_id = ? AND archived = 0')
+        .run(id, userId).changes > 0;
     },
 
     async clearTasks(date = toLocalDateISO(), userId = 'default') {
-      return db.prepare('DELETE FROM tasks WHERE task_date = ? AND user_id = ?').run(date, userId).changes;
+      return db
+        .prepare('UPDATE tasks SET archived = 1 WHERE task_date = ? AND user_id = ? AND archived = 0')
+        .run(date, userId).changes;
     },
 
     async getHistory(days = 7, endDate = toLocalDateISO(), userId = 'default') {
@@ -175,8 +191,13 @@ function createSqliteStore(dbPath) {
       return formatHistory(rows, safeDays, endDate);
     },
 
+    // History archive for a past day includes archived (reset/deleted) tasks.
     async listTasksByDate(date, userId = 'default') {
-      return this.listTasks(date, userId);
+      const rows = db
+        .prepare('SELECT * FROM tasks WHERE user_id = ? AND task_date = ? ORDER BY completed ASC, id ASC')
+        .all(userId, date);
+      const tasks = rows.map(toTask);
+      return { date, tasks, stats: summarize(date, tasks) };
     },
 
     async exportBackup() {
@@ -205,6 +226,7 @@ async function createPostgresStore(databaseUrl) {
       priority       TEXT    NOT NULL DEFAULT 'medium'
                      CHECK (priority IN ('high', 'medium', 'low')),
       completed      BOOLEAN NOT NULL DEFAULT FALSE,
+      archived       BOOLEAN NOT NULL DEFAULT FALSE,
       task_date      TEXT    NOT NULL,
       created_date   TEXT    NOT NULL,
       completed_date TEXT,
@@ -212,6 +234,7 @@ async function createPostgresStore(databaseUrl) {
       updated_at     TEXT    NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_tasks_user_date ON tasks(user_id, task_date);
+    ALTER TABLE tasks ADD COLUMN IF NOT EXISTS archived BOOLEAN NOT NULL DEFAULT FALSE;
   `);
 
   const getTask = async (id, userId = 'default') => {
@@ -230,12 +253,16 @@ async function createPostgresStore(databaseUrl) {
       await pool.query('SELECT 1');
     },
 
+    // Active list = today's tasks + unfinished tasks carried forward from earlier days.
     async listTasks(date = toLocalDateISO(), userId = 'default') {
       const { rows } = await pool.query(
-        'SELECT * FROM tasks WHERE user_id = $1 AND task_date = $2 ORDER BY completed ASC, id ASC',
+        `SELECT * FROM tasks
+         WHERE user_id = $1 AND archived = FALSE
+           AND (task_date = $2 OR (task_date < $2 AND completed = FALSE))
+         ORDER BY (task_date < $2) DESC, completed ASC, id ASC`,
         [userId, date],
       );
-      const tasks = rows.map(toTask);
+      const tasks = rows.map((row) => ({ ...toTask(row), carriedOver: row.task_date < date }));
       return { date, tasks, stats: summarize(date, tasks) };
     },
 
@@ -268,9 +295,10 @@ async function createPostgresStore(databaseUrl) {
       return toTask(rows[0]);
     },
 
+    // Soft-archive instead of DELETE so History and backups keep every task.
     async deleteTask(id, userId = 'default') {
       const { rowCount } = await pool.query(
-        'DELETE FROM tasks WHERE id = $1 AND user_id = $2',
+        'UPDATE tasks SET archived = TRUE WHERE id = $1 AND user_id = $2 AND archived = FALSE',
         [id, userId],
       );
       return rowCount > 0;
@@ -278,7 +306,7 @@ async function createPostgresStore(databaseUrl) {
 
     async clearTasks(date = toLocalDateISO(), userId = 'default') {
       const { rowCount } = await pool.query(
-        'DELETE FROM tasks WHERE task_date = $1 AND user_id = $2',
+        'UPDATE tasks SET archived = TRUE WHERE task_date = $1 AND user_id = $2 AND archived = FALSE',
         [date, userId],
       );
       return rowCount;
@@ -300,8 +328,14 @@ async function createPostgresStore(databaseUrl) {
       return formatHistory(rows, safeDays, endDate);
     },
 
+    // History archive for a past day includes archived (reset/deleted) tasks.
     async listTasksByDate(date, userId = 'default') {
-      return this.listTasks(date, userId);
+      const { rows } = await pool.query(
+        'SELECT * FROM tasks WHERE user_id = $1 AND task_date = $2 ORDER BY completed ASC, id ASC',
+        [userId, date],
+      );
+      const tasks = rows.map(toTask);
+      return { date, tasks, stats: summarize(date, tasks) };
     },
 
     async exportBackup() {

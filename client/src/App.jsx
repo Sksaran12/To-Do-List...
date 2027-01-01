@@ -20,8 +20,8 @@ export default function App() {
   function askToResetToday() {
     setConfirmAction({
       title: 'Reset today?',
-      message: "All of today's tasks will be cleared. Past days stay in your history.",
-      confirmLabel: 'Reset today',
+      message: "Today's tasks will be archived, not deleted — you can still see them in History. Unfinished tasks from earlier days stay active.",
+      confirmLabel: 'Archive today',
       onConfirm: () => {
         state.clearToday();
         setConfirmAction(null);

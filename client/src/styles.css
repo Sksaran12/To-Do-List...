@@ -1380,3 +1380,17 @@ button {
     padding: 28px 30px;
   }
 }
+
+/* ── Carried-over task badge ───────────────────────────────────────────── */
+.carried-badge {
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  color: var(--color-badge-text);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 22%, transparent);
+}
